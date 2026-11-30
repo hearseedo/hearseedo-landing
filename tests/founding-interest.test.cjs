@@ -41,3 +41,79 @@ test("throttles repeated requests and fails closed without a key", async () => {
   h = load("");
   assert.equal((await post(h, { name: "x", email: "a@b.co" }, "5.5.5.5")).statusCode, 503);
 });
+test("utm attribution is allowlisted, escaped, and added to the email", async () => {
+  const h = load("re_test"); sent = [];
+  const r = await post(h, {
+    name: "TEST - attribution check",
+    email: "hearseedo.english+test@gmail.com",
+    note: "TEST submission for PR, please ignore",
+    lang: "en",
+    source: "news.example.com/a/<script>alert(1)</script>",
+    utm: { source: "hearseedo.jp", medium: "referral", campaign: "learn_online", content: "test_cloud_agent<img>" },
+  }, "6.6.6.6");
+  assert.equal(r.statusCode, 200);
+  assert.equal(sent.length, 1);
+  const body = JSON.parse(sent[0].o.body);
+  assert.equal(body.from, "Hear See Do Online Founding <survey@hsdos.ai>");
+  assert.deepEqual(body.to, ["hearseedo.english@gmail.com"]);
+  assert.equal(body.subject, "Founding Family Access request — TEST - attribution check");
+  assert.ok(body.html.includes("<strong>Source:</strong> news.example.com/a/scriptalert1/script"));
+  assert.ok(body.html.includes("<strong>Campaign:</strong> hearseedo.jp / referral / learn_online / test_cloud_agentimg"));
+  assert.ok(!body.html.includes("<script>") && !body.html.includes("<img"));
+  assert.ok(Buffer.byteLength(JSON.stringify({
+    name: "TEST - attribution check", email: "hearseedo.english+test@gmail.com",
+    note: "TEST submission for PR, please ignore", source: "news.example.com/a/scriptalert1/script",
+    utm: { source: "hearseedo.jp", medium: "referral", campaign: "learn_online", content: "test_cloud_agentimg" },
+  })) < 4000);
+});
+test("a direct visit with no utm is source direct and campaign none", async () => {
+  const h = load("re_test"); sent = [];
+  const r = await post(h, { name: "Ada", email: "ada@example.com", note: "hello", lang: "en" }, "6.6.6.7");
+  assert.equal(r.statusCode, 200);
+  const body = JSON.parse(sent[0].o.body);
+  assert.equal(body.from, "Hear See Do Online Founding <survey@hsdos.ai>");
+  assert.ok(body.html.includes("<strong>Source:</strong> direct"));
+  assert.ok(body.html.includes("<strong>Campaign:</strong> none"));
+});
+test("hostile attribution is stripped, and an empty result is direct and none", async () => {
+  const h = load("re_test"); sent = [];
+  const r = await post(h, {
+    name: "Ada", email: "ada@example.com", lang: "en",
+    source: "  <script>  ",
+    utm: { source: " <b> ", medium: 12, campaign: "", content: null },
+  }, "6.6.6.8");
+  assert.equal(r.statusCode, 200);
+  const html = JSON.parse(sent[0].o.body).html;
+  assert.ok(html.includes("<strong>Source:</strong> script"));
+  assert.ok(html.includes("<strong>Campaign:</strong> b"));
+  sent = [];
+  const blank = await post(h, { name: "Ada", email: "ada@example.com", source: "   ", utm: { source: "<<<", medium: "", campaign: "  ", content: "&" } }, "6.6.6.10");
+  assert.equal(blank.statusCode, 200);
+  const html2 = JSON.parse(sent[0].o.body).html;
+  assert.ok(html2.includes("<strong>Source:</strong> direct"));
+  assert.ok(html2.includes("<strong>Campaign:</strong> none"));
+  assert.ok(!html2.includes("&amp;") && !html2.includes("<script>"));
+});
+test("attribution is capped at 200 characters", async () => {
+  const h = load("re_test"); sent = [];
+  const r = await post(h, {
+    name: "Ada", email: "ada@example.com",
+    source: `${"a".repeat(250)}<b>`,
+    utm: { source: "s", medium: "m", campaign: "c", content: `${"d".repeat(250)}&` },
+  }, "6.6.6.11");
+  assert.equal(r.statusCode, 200);
+  const html = JSON.parse(sent[0].o.body).html;
+  assert.ok(html.includes(`<strong>Source:</strong> ${"a".repeat(200)}`));
+  assert.ok(html.includes(`<strong>Campaign:</strong> s / m / c / ${"d".repeat(200)}`));
+  assert.ok(!html.includes("a".repeat(201)) && !html.includes("&amp;"));
+});
+test("honeypot still sends nothing when attribution is attached", async () => {
+  const h = load("re_test"); sent = [];
+  const r = await post(h, {
+    name: "bot", email: "a@b.co", website: "spam.example",
+    source: "evil.test/x", utm: { source: "hearseedo.jp", medium: "referral", campaign: "learn_online", content: "x" },
+  }, "6.6.6.9");
+  assert.equal(r.statusCode, 200);
+  assert.equal(JSON.parse(r.body).ok, true);
+  assert.equal(sent.length, 0);
+});

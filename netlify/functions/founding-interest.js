@@ -14,6 +14,11 @@ const headers = {
 const reply = (statusCode, obj) => ({ statusCode, headers, body: JSON.stringify(obj) });
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clean = (v, n) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n) : "");
+// Referrer and campaign tags are untrusted. Same control-strip, trim and cap as clean(),
+// then an ASCII allowlist so only a short token charset can reach the email.
+const attr = (v) => (typeof v === "string"
+  ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[^A-Za-z0-9 ._\-/:~%+]/g, "").trim().slice(0, 200)
+  : "");
 
 // Soft per-instance throttle; a determined bot is stopped by the honeypot and size limits instead.
 const seen = new Map();
@@ -41,6 +46,13 @@ exports.handler = async (event) => {
   const email = clean(b.email, 200);
   const note = clean(b.note, 600);
   const lang = b.lang === "jp" ? "jp" : "en";
+  const source = attr(b.source) || "direct";
+  const utmIn = b.utm && typeof b.utm === "object" ? b.utm : {};
+  const utmSource = attr(utmIn.source);
+  const utmMedium = attr(utmIn.medium);
+  const utmCampaign = attr(utmIn.campaign);
+  const utmContent = attr(utmIn.content);
+  const campaign = [utmSource, utmMedium, utmCampaign, utmContent].filter(Boolean).join(" / ") || "none";
   if (!name) return reply(400, { ok: false, error: "name" });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return reply(400, { ok: false, error: "email" });
 
@@ -53,7 +65,8 @@ exports.handler = async (event) => {
   const html = `<div style="font-family:sans-serif;max-width:560px;line-height:1.6">
     <p><strong>Founding Family Access request</strong></p>
     <p><strong>Name:</strong> ${esc(name)}<br><strong>Email:</strong> ${esc(email)}<br>
-    <strong>Language:</strong> ${lang === "jp" ? "Japanese" : "English"}<br><strong>Time:</strong> ${when} JST</p>
+    <strong>Language:</strong> ${lang === "jp" ? "Japanese" : "English"}<br><strong>Time:</strong> ${when} JST<br>
+    <strong>Source:</strong> ${esc(source)}<br><strong>Campaign:</strong> ${esc(campaign)}</p>
     ${note ? `<p><strong>Their note:</strong><br>${esc(note).replace(/\n/g, "<br>")}</p>` : ""}
     <p style="color:#666;font-size:13px">Reply to this email to reach them. Nothing has been granted: confirm the invitation in the admin console.</p></div>`;
 
