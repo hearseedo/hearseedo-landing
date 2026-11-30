@@ -47,6 +47,18 @@ test("the unused survey endpoint stays disabled", async () => {
   assert.equal(r.statusCode, 410);
 });
 
+test("the founding form stores landing UTMs in sessionStorage and posts them with the request", () => {
+  const h = fs.readFileSync(path.join(site, "index.html"), "utf8");
+  for (const id of ["famSource", "famUtmSource", "famUtmMedium", "famUtmCampaign", "famUtmContent"]) {
+    assert.ok(h.includes(`id="${id}"`), "missing " + id);
+  }
+  assert.ok(h.includes("sessionStorage") && h.includes("hsd-fam-utm"), "landing UTMs stay in sessionStorage");
+  assert.ok(h.includes("utm:{source:"), "submit body includes utm");
+  assert.ok(h.includes("source:document.getElementById('famSource').value"), "submit body includes source");
+  assert.ok(!h.includes("document.cookie"), "no cookies");
+  assert.ok(!/gtag|googletagmanager|google-analytics/i.test(h), "no analytics tags");
+  assert.equal((h.match(/localStorage/g) || []).length, 2, "localStorage stays limited to the language preference");
+});
 test("the request form shows a Sending state and restores the button on success and failure", () => {
   const h = fs.readFileSync(path.join(site, "index.html"), "utf8");
   assert.ok(h.includes('Sending…') && h.includes('送信中…'), "both languages");

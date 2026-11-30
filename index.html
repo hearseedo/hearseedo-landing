@@ -906,6 +906,11 @@ document.getElementById('year').textContent = new Date().getFullYear();
       <label for="famNote"><span class="en">Anything you'd like Jonathan to know (optional)</span><span class="jp">ジョナサンに伝えたいこと（任意）</span></label>
       <textarea id="famNote" maxlength="600"></textarea>
       <input class="hp" type="text" id="famWebsite" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <input type="hidden" id="famSource" name="famSource" value="">
+      <input type="hidden" id="famUtmSource" name="famUtmSource" value="">
+      <input type="hidden" id="famUtmMedium" name="famUtmMedium" value="">
+      <input type="hidden" id="famUtmCampaign" name="famUtmCampaign" value="">
+      <input type="hidden" id="famUtmContent" name="famUtmContent" value="">
       <div class="fam-err" id="famErr" role="alert"></div>
       <button type="submit" class="btn-gold" id="famSubmit"><span class="en">Send my request</span><span class="jp">申し込みを送信</span></button>
     </form>
@@ -921,8 +926,41 @@ document.getElementById('year').textContent = new Date().getFullYear();
 (function(){
   var m=document.getElementById('famModal'), f=document.getElementById('famForm'), ok=document.getElementById('famOk'),
       err=document.getElementById('famErr'), btn=document.getElementById('famSubmit'), last=null;
+  var UTM_KEY='hsd-fam-utm';
   function jp(){ return document.body.classList.contains('jp') || document.documentElement.classList.contains('jp') || document.documentElement.lang==='ja' || (document.getElementById('btn-jp')||{}).className.indexOf('on')>-1; }
-  function open(e){ if(e) e.preventDefault(); last=document.activeElement; f.style.display=''; ok.style.display='none'; err.style.display='none'; m.classList.add('open'); setTimeout(function(){document.getElementById('famName').focus();},50); }
+  function clip(v){ return String(v==null?'':v).replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,200); }
+  function utmBag(o){
+    o=o&&typeof o==='object'?o:{};
+    return {source:clip(o.source),medium:clip(o.medium),campaign:clip(o.campaign),content:clip(o.content)};
+  }
+  function utmAny(u){ return !!(u.source||u.medium||u.campaign||u.content); }
+  // First landing query in this tab wins, kept in sessionStorage for this tab only.
+  function landingUtm(){
+    var stored=null;
+    try { stored=JSON.parse(sessionStorage.getItem(UTM_KEY)||'null'); } catch(e) { stored=null; }
+    var kept=utmBag(stored);
+    if(utmAny(kept)) return kept;
+    var q; try { q=new URLSearchParams(location.search); } catch(e) { q=new URLSearchParams(); }
+    var fresh=utmBag({source:q.get('utm_source'),medium:q.get('utm_medium'),campaign:q.get('utm_campaign'),content:q.get('utm_content')});
+    if(utmAny(fresh)){ try { sessionStorage.setItem(UTM_KEY, JSON.stringify(fresh)); } catch(e) {} }
+    return fresh;
+  }
+  landingUtm();
+  function referrerSource(){
+    var ref=document.referrer||'';
+    if(!ref) return 'direct';
+    try { var u=new URL(ref); if(!u.host) return 'direct'; return clip(u.host+u.pathname)||'direct'; }
+    catch(e){ return 'direct'; }
+  }
+  function fillAttribution(){
+    var utm=landingUtm();
+    document.getElementById('famSource').value=referrerSource();
+    document.getElementById('famUtmSource').value=utm.source;
+    document.getElementById('famUtmMedium').value=utm.medium;
+    document.getElementById('famUtmCampaign').value=utm.campaign;
+    document.getElementById('famUtmContent').value=utm.content;
+  }
+  function open(e){ if(e) e.preventDefault(); fillAttribution(); last=document.activeElement; f.style.display=''; ok.style.display='none'; err.style.display='none'; m.classList.add('open'); setTimeout(function(){document.getElementById('famName').focus();},50); }
   function close(){ m.classList.remove('open'); if(last&&last.focus) last.focus(); }
   Array.prototype.forEach.call(document.querySelectorAll('.js-request-access'),function(b){ b.addEventListener('click',function(e){ var mn=document.getElementById('mobileNav'); if(mn&&mn.classList.contains('open')&&window.toggleMobileNav) toggleMobileNav(); open(e); }); });
   document.getElementById('famClose').onclick=close; document.getElementById('famDone').onclick=close;
@@ -938,7 +976,9 @@ document.getElementById('year').textContent = new Date().getFullYear();
     btn.innerHTML='<span class="en">Sending…</span><span class="jp">送信中…</span>';
     function idle(){ btn.disabled=false; btn.innerHTML=label; f.removeAttribute('aria-busy'); }
     fetch('/.netlify/functions/founding-interest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      name:name,email:email,note:document.getElementById('famNote').value,website:document.getElementById('famWebsite').value,lang:jp()?'jp':'en'})})
+      name:name,email:email,note:document.getElementById('famNote').value,website:document.getElementById('famWebsite').value,lang:jp()?'jp':'en',
+      source:document.getElementById('famSource').value,
+      utm:{source:document.getElementById('famUtmSource').value,medium:document.getElementById('famUtmMedium').value,campaign:document.getElementById('famUtmCampaign').value,content:document.getElementById('famUtmContent').value}})})
     .then(function(r){ return r.json().catch(function(){return{};}).then(function(j){ return {s:r.status,j:j}; }); })
     .then(function(x){
       idle();
