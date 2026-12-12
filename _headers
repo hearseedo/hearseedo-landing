@@ -9,3 +9,6 @@
 
 /.netlify/functions/*
   Cache-Control: no-store
+
+/llms.txt
+  Content-Type: text/plain; charset=UTF-8

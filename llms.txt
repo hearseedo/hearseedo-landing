@@ -1,0 +1,12 @@
+# Hear See Do Online
+
+> Hear See Do Online brings the family together for English practice at home: experiences for children, students and adults, built on one shared approach — Hear, See, Do, Confidence. Jona, your guide for practising together at home, is coming to Hear See Do Online.
+
+Base URL: https://hsdos.ai/
+
+## Pages
+
+- [Hear See Do Online](https://hsdos.ai/): Bring Hear See Do online. Confidence First. Humanity Always.
+- [About Jona](https://hsdos.ai/about-jona): What Jona does and doesn't do. Jona is a speaking-confidence coach, not a scorer.
+- [Privacy Policy](https://hsdos.ai/privacy): This Privacy Policy explains what data we collect when you use Hear See Do Online, how we use it, and your rights under applicable law — including Japan's Act on the Protection of Personal Information (APPI) and applicable international standards.
+- [Terms of Service](https://hsdos.ai/terms): By accessing or using Hear See Do Online ("Platform"), you agree to be bound by these Terms of Service ("Terms"). The Platform is operated by Hear See Do™, a language education service.

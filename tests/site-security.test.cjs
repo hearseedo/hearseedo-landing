@@ -20,6 +20,27 @@ test("security headers are present", () => {
 test("security.txt and robots.txt are published", () => {
   assert(files.includes(".well-known/security.txt")); assert(files.includes("robots.txt"));
 });
+test("llms.txt is published as text/plain and only links to public pages", () => {
+  assert(files.includes("llms.txt"));
+  const headers = fs.readFileSync(path.join(site, "_headers"), "utf8");
+  assert(headers.includes("/llms.txt\n  Content-Type: text/plain; charset=UTF-8\n"), "content type");
+  const toml = fs.readFileSync(path.join(root, "netlify.toml"), "utf8");
+  assert(!/\[\[redirects\]\]/.test(toml), "no toml redirects");
+  assert.equal(fs.existsSync(path.join(root, "_redirects")), false);
+  const body = fs.readFileSync(path.join(site, "llms.txt"), "utf8");
+  assert.match(body, /^# Hear See Do Online\n\n> Hear See Do Online brings the family together/);
+  assert.doesNotMatch(body, /app\.hsdos\.ai|\/\.netlify\/|hearseedo\.english@gmail\.com|Hear See Do V|¥/);
+  const links = [...body.matchAll(/\]\((https:\/\/hsdos\.ai[^)]*)\)/g)].map((m) => m[1]);
+  assert.deepEqual(links, [
+    "https://hsdos.ai/",
+    "https://hsdos.ai/about-jona",
+    "https://hsdos.ai/privacy",
+    "https://hsdos.ai/terms",
+  ]);
+  for (const file of ["index.html", "about-jona.html", "privacy.html", "terms.html"]) {
+    assert(files.includes(file), file);
+  }
+});
 // /demo is a public, unguarded route on app.hsdos.ai (2026-11-25), so the landing page may link to it. /founding stays blocked here.
 test("pages never send visitors into the password-protected app checkout", () => {
   for (const f of ["index.html", "terms.html", "privacy.html", "about-jona.html"]) {
