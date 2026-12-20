@@ -20,27 +20,6 @@ test("security headers are present", () => {
 test("security.txt and robots.txt are published", () => {
   assert(files.includes(".well-known/security.txt")); assert(files.includes("robots.txt"));
 });
-test("llms.txt is published as text/plain and only links to public pages", () => {
-  assert(files.includes("llms.txt"));
-  const headers = fs.readFileSync(path.join(site, "_headers"), "utf8");
-  assert(headers.includes("/llms.txt\n  Content-Type: text/plain; charset=UTF-8\n"), "content type");
-  const toml = fs.readFileSync(path.join(root, "netlify.toml"), "utf8");
-  assert(!/\[\[redirects\]\]/.test(toml), "no toml redirects");
-  assert.equal(fs.existsSync(path.join(root, "_redirects")), false);
-  const body = fs.readFileSync(path.join(site, "llms.txt"), "utf8");
-  assert.match(body, /^# Hear See Do Online\n\n> Hear See Do Online brings the family together/);
-  assert.doesNotMatch(body, /app\.hsdos\.ai|\/\.netlify\/|hearseedo\.english@gmail\.com|Hear See Do V|¥/);
-  const links = [...body.matchAll(/\]\((https:\/\/hsdos\.ai[^)]*)\)/g)].map((m) => m[1]);
-  assert.deepEqual(links, [
-    "https://hsdos.ai/",
-    "https://hsdos.ai/about-jona",
-    "https://hsdos.ai/privacy",
-    "https://hsdos.ai/terms",
-  ]);
-  for (const file of ["index.html", "about-jona.html", "privacy.html", "terms.html"]) {
-    assert(files.includes(file), file);
-  }
-});
 // /demo is a public, unguarded route on app.hsdos.ai (2026-11-25), so the landing page may link to it. /founding stays blocked here.
 test("pages never send visitors into the password-protected app checkout", () => {
   for (const f of ["index.html", "terms.html", "privacy.html", "about-jona.html"]) {
@@ -68,22 +47,22 @@ test("the unused survey endpoint stays disabled", async () => {
   assert.equal(r.statusCode, 410);
 });
 
-test("the founding form stores landing UTMs in sessionStorage and posts them with the request", () => {
-  const h = fs.readFileSync(path.join(site, "index.html"), "utf8");
-  for (const id of ["famSource", "famUtmSource", "famUtmMedium", "famUtmCampaign", "famUtmContent"]) {
-    assert.ok(h.includes(`id="${id}"`), "missing " + id);
-  }
-  assert.ok(h.includes("sessionStorage") && h.includes("hsd-fam-utm"), "landing UTMs stay in sessionStorage");
-  assert.ok(h.includes("utm:{source:"), "submit body includes utm");
-  assert.ok(h.includes("source:document.getElementById('famSource').value"), "submit body includes source");
-  assert.ok(!h.includes("document.cookie"), "no cookies");
-  assert.ok(!/gtag|googletagmanager|google-analytics/i.test(h), "no analytics tags");
-  assert.equal((h.match(/localStorage/g) || []).length, 2, "localStorage stays limited to the language preference");
+test("gateway keeps Family on hold and routes V without collecting personal data", () => {
+  const h=fs.readFileSync(path.join(site,"index.html"),"utf8");
+  for(const text of ['id="v-card"','id="family-card"','New enrolment on hold','新規募集休止中','id="family-login"','https://hearseedo.jp','learn@hearseedo.jp']) assert.ok(h.includes(text),text);
+  assert.ok(!/<form|fetch\(|document\.cookie|gtag|googletagmanager|google-analytics/.test(h),"no registration, payment, tracking or network submission on this gateway");
+  for(const id of ['junior','high','college']) assert.ok(h.includes('data-pathway="'+id+'"'));
+  assert.ok(h.includes("Six months of program access")||h.includes("six months of program access"));
+  for(const entry of ['workshop','independent']) assert.ok(h.includes("'"+entry+"'"),entry);
+  assert.ok(!/app\.hsdos\.ai\/founding/.test(h));
 });
-test("the request form shows a Sending state and restores the button on success and failure", () => {
-  const h = fs.readFileSync(path.join(site, "index.html"), "utf8");
-  assert.ok(h.includes('Sending…') && h.includes('送信中…'), "both languages");
-  assert.ok(h.includes("function idle()"), "a single place restores the button");
-  assert.equal((h.match(/idle\(\)/g) || []).length >= 3, true, "restored in the success path and the failure path");
-  assert.ok(!/btn\.disabled=false/.test(h.replace("function idle(){ btn.disabled=false;", "")), "no path re-enables the button without restoring its label");
+test("gateway preserves language and only sends an allowlisted pathway and entry choice", () => {
+  const h=fs.readFileSync(path.join(site,"index.html"),"utf8");
+  assert.ok(h.includes("const allowed=['junior','high','college']"));
+  assert.ok(h.includes("allowed.includes(selected)"));
+  assert.ok(h.includes("new URLSearchParams({pathway:selected,entry,lang:language})"));
+  assert.ok(h.includes('aria-pressed="false"'));
+  assert.ok(h.includes('id="entry-choices" hidden'));
+  assert.ok(h.includes("html[lang=ja] .en"));
+  assert.ok(h.includes("prefers-reduced-motion"));
 });
