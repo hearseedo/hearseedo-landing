@@ -50,11 +50,11 @@ test("the unused survey endpoint stays disabled", async () => {
 test("gateway keeps Family on hold and routes V without collecting personal data", () => {
   const h=fs.readFileSync(path.join(site,"index.html"),"utf8");
   for(const text of ['id="v-card"','id="family-card"','New enrolment on hold','新規募集休止中','id="family-login"','https://hearseedo.jp','learn@hearseedo.jp']) assert.ok(h.includes(text),text);
-  assert.ok(!/<form|fetch\\(|document\\.cookie|gtag|googletagmanager|google-analytics/.test(h),"no registration, payment, tracking or network submission on this gateway");
+  assert.ok(!/<form|fetch\(|document\.cookie|gtag|googletagmanager|google-analytics/.test(h),"no registration, payment, tracking or network submission on this gateway");
   for(const id of ['junior','high','college']) assert.ok(h.includes('data-pathway="'+id+'"'));
   assert.ok(h.includes("Six months of program access")||h.includes("six months of program access"));
   for(const entry of ['workshop','independent']) assert.ok(h.includes("'"+entry+"'"),entry);
-  assert.ok(!/app\\.hsdos\\.ai\\/founding/.test(h));
+  assert.ok(!/app\.hsdos\.ai\/founding/.test(h));
 });
 test("gateway preserves language and only sends an allowlisted pathway and entry choice", () => {
   const h=fs.readFileSync(path.join(site,"index.html"),"utf8");
