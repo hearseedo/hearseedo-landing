@@ -99,3 +99,20 @@ test("Four V titles and pathway cards use the V app stage colours", () => {
   assert.match(html, /\.four article:has\(\.venture\)\{--phase:var\(--green\)\}/);
   assert.match(html, /\.four article:has\(\.victory\)\{--phase:var\(--blue\)\}/);
 });
+
+test("pathway cards show approved age-pathway artwork with bilingual alt text", () => {
+  const html = fs.readFileSync(path.join(site, "index.html"), "utf8");
+  for (const [id, en, ja] of [
+    ["junior", "Junior High pathway: Find Your Voice", "中学生パスウェイ：自分の声を見つけよう"],
+    ["high", "High School pathway: Design Your Future", "高校生パスウェイ：未来を描こう"],
+    ["college", "College / University pathway: Create Real Impact", "大学・短大・専門学校生パスウェイ：社会に役立つものを創ろう"],
+  ]) {
+    assert.match(html, new RegExp(`data-pathway="${id}"[\\s\\S]*?src="images/pathways/${id}\\.webp"[^>]*loading="lazy"`));
+    assert.match(html, new RegExp(`data-alt-en="${en.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+    assert.match(html, new RegExp(`data-alt-ja="${ja}"`));
+    assert.ok(fs.existsSync(path.join(site, "images/pathways", id + ".webp")), id + " artwork missing from bundle");
+    assert.ok(fs.statSync(path.join(site, "images/pathways", id + ".webp")).size < 80000, id + " artwork should stay compact");
+  }
+  assert.match(html, /\.card\.age img\{display:block;width:100%;height:148px;object-fit:cover;object-position:center 18%\}/);
+  assert.match(html, /img\.alt=language==='ja'\?img\.dataset\.altJa:img\.dataset\.altEn/);
+});
