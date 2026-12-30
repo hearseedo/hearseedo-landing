@@ -82,14 +82,20 @@ test("platform entrance uses the Hear See Do logo and V exploration uses the V w
   assert.match(html, /brandLogo\(v\)/);
 });
 
-test("Four V titles use the Hear See Do V stage colours", () => {
+test("Four V titles and pathway cards use the V app stage colours", () => {
   const html = fs.readFileSync(path.join(site, "index.html"), "utf8");
   assert.match(html, /h3 class="voice">Voice/);
   assert.match(html, /h3 class="vision">Vision/);
   assert.match(html, /h3 class="venture">Venture/);
   assert.match(html, /h3 class="victory">Victory/);
-  assert.match(html, /\.four h3\.voice\{color:#a5d34a\}/);
-  assert.match(html, /\.four h3\.vision\{color:#ffbf30\}/);
-  assert.match(html, /\.four h3\.venture\{color:#ed408e\}/);
-  assert.match(html, /\.four h3\.victory\{color:#579aff\}/);
+  assert.match(html, /--pink:#ed408e;--gold:#ffbf30;--green:#a5d34a;--blue:#579aff/);
+  assert.match(html, /\.four h3\.voice\{color:var\(--pink\)\}/);
+  assert.match(html, /\.four h3\.vision\{color:var\(--gold\)\}/);
+  assert.match(html, /\.four h3\.venture\{color:var\(--green\)\}/);
+  assert.match(html, /\.four h3\.victory\{color:var\(--blue\)\}/);
+  assert.match(html, /\.four article\{padding:20px;border-color:var\(--phase\);border-top:3px solid var\(--phase\)\}/);
+  assert.match(html, /\.four article:has\(\.voice\)\{--phase:var\(--pink\)\}/);
+  assert.match(html, /\.four article:has\(\.vision\)\{--phase:var\(--gold\)\}/);
+  assert.match(html, /\.four article:has\(\.venture\)\{--phase:var\(--green\)\}/);
+  assert.match(html, /\.four article:has\(\.victory\)\{--phase:var\(--blue\)\}/);
 });
