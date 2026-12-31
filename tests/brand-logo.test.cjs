@@ -116,3 +116,15 @@ test("pathway cards show approved age-pathway artwork with bilingual alt text", 
   assert.match(html, /\.card\.age img\{display:block;width:100%;height:148px;object-fit:cover;object-position:center 18%\}/);
   assert.match(html, /img\.alt=language==='ja'\?img\.dataset\.altJa:img\.dataset\.altEn/);
 });
+
+test("Family card shows the approved artwork without cropping the logo text", () => {
+  const html = fs.readFileSync(path.join(site, "index.html"), "utf8");
+  assert.match(html, /id="family-card"><img src="images\/landing\/hearseedo-family\.webp"[^>]*width="1672" height="941" loading="lazy"/);
+  assert.match(html, /data-alt-en="HearSeeDo Family — Growing Confidence Together\. Four monkey characters gather around a table to draw and hold a small glowing house\. Confidence First\. Humanity Always\."/);
+  assert.match(html, /data-alt-ja="HearSeeDo Family — 一緒に自信を育てる。4匹のサルのキャラクターがテーブルを囲み、絵を描いたり小さな光る家を持ったりしている。Confidence First\. Humanity Always\."/);
+  assert.match(html, /#v-card>img,#family-card>img\{height:auto;aspect-ratio:1672\/941;object-fit:contain\}/);
+  assert.match(html, /id="v-card"><img src="images\/landing\/hsdv-four-v-pathway\.webp"/);
+  assert.ok(!html.includes("images/landing/04-all-levels-community.webp"));
+  assert.ok(fs.existsSync(path.join(site, "images/landing/hearseedo-family.webp")));
+  assert.ok(fs.statSync(path.join(site, "images/landing/hearseedo-family.webp")).size < 220000);
+});
